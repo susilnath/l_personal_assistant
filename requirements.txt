@@ -1,0 +1,20 @@
+# Google ADK + Gemini
+google-adk>=1.0.0
+
+# MCP protocol
+mcp>=1.0.0
+
+# Google Calendar API
+google-api-python-client>=2.100.0
+google-auth>=2.23.0
+google-auth-httplib2>=0.1.1
+google-auth-oauthlib>=1.1.0
+
+# Firestore (via Google Cloud — no separate Firebase project needed)
+google-cloud-firestore>=2.13.0
+
+# Database (SQLite ORM for tasks)
+sqlalchemy>=2.0.0
+
+# Environment variables
+python-dotenv>=1.0.0
