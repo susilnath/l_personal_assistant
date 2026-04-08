@@ -8,26 +8,10 @@ from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-_TODAY = date.today().isoformat()  # e.g. "2026-04-03"
+_TODAY = date.today().isoformat()
 
 from google.adk.agents import LlmAgent
-from google.adk.tools.mcp_tool import McpToolset
-from google.adk.tools.mcp_tool.mcp_session_manager import StdioConnectionParams
-from mcp import StdioServerParameters
-
-_SERVER_SCRIPT = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    "mcp_servers",
-    "calendar_server.py",
-)
-
-calendar_agent = LlmAgent(
-    name="CalendarAgent",
-    model="gemini-2.5-flash",
-    description=(
-        "Specialist for managing Google Calendar. Use this agent to: view today's schedule, "
-        "list upcoming events, create new calendar events, update or reschedule existing events, "
-        "or delete events. Also use for availability checks and time-blocking."
+from tools.calendar_tools import get_todays_schedule, list_events, create_event, update_event, delete_event       "or delete events. Also use for availability checks and time-blocking."
     ),
     instruction=f"""You are a smart calendar management assistant connected to the user's real Google Calendar.
 Today's date is {_TODAY}. Use this as the ground truth for all relative date references.
@@ -52,14 +36,6 @@ Behaviour guidelines:
 - For "today" use {_TODAY}, for "tomorrow" compute by adding 1 day to {_TODAY}. Always pass dates as plain strings.
 - When listing events, format them as a clean schedule (time range + title).
 """,
-    tools=[
-        McpToolset(
-            connection_params=StdioConnectionParams(
-                server_params=StdioServerParameters(
-                    command=sys.executable,
-                    args=[_SERVER_SCRIPT],
-                )
-            )
-        )
-    ],
+    tools=[get_todays_schedule, list_events, create_event, update_event, delete_event],
 )
+get_todays_schedule, list_events, create_event, update_event, delete_event

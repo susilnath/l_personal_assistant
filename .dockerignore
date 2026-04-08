@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.env
+credentials/token.json
+credentials/service_account.json
+*.db
+.git/
+.gitignore

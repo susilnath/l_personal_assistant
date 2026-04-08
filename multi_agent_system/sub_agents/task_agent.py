@@ -8,26 +8,10 @@ from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-_TODAY = date.today().isoformat()  # e.g. "2026-04-03"
+_TODAY = date.today().isoformat()
 
 from google.adk.agents import LlmAgent
-from google.adk.tools.mcp_tool import McpToolset
-from google.adk.tools.mcp_tool.mcp_session_manager import StdioConnectionParams
-from mcp import StdioServerParameters
-
-_SERVER_SCRIPT = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    "mcp_servers",
-    "task_server.py",
-)
-
-task_agent = LlmAgent(
-    name="TaskAgent",
-    model="gemini-2.5-flash",
-    description=(
-        "Specialist for managing tasks. Use this agent to: create new tasks, "
-        "list existing tasks (optionally filtered by status or priority), "
-        "update task fields, mark tasks as complete, or delete tasks."
+from tools.task_tools import create_task, list_tasks, update_task, complete_task, delete_task       "update task fields, mark tasks as complete, or delete tasks."
     ),
     instruction=f"""You are a focused task management assistant.
 Today's date is {_TODAY}. Use this as the ground truth for all relative date references.
@@ -51,14 +35,6 @@ Behaviour guidelines:
 - Never guess task IDs — only use IDs returned from previous tool calls.
 - Keep responses concise: lead with the action taken, then list relevant details.
 """,
-    tools=[
-        McpToolset(
-            connection_params=StdioConnectionParams(
-                server_params=StdioServerParameters(
-                    command=sys.executable,
-                    args=[_SERVER_SCRIPT],
-                )
-            )
-        )
-    ],
+    tools=[create_task, list_tasks, update_task, complete_task, delete_task],
 )
+create_task, list_tasks, update_task, complete_task, delete_task

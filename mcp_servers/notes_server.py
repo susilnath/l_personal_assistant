@@ -10,6 +10,10 @@ No separate Firebase project needed — Firestore runs in your GCP project.
 
 import os
 import sys
+import logging
+
+# Redirect ALL output to stderr — stdout is reserved for the MCP stdio protocol.
+logging.basicConfig(stream=sys.stderr, level=logging.WARNING)
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -18,16 +22,25 @@ from typing import Optional
 
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
-from google.cloud import firestore
 
 load_dotenv()
 
 GCP_PROJECT_ID = os.getenv("GCP_PROJECT_ID")
-
-# Authenticate via ADC (gcloud auth application-default login)
-# or via GOOGLE_APPLICATION_CREDENTIALS env var pointing to a service account JSON.
-db = firestore.Client(project=GCP_PROJECT_ID)
 NOTES_COLLECTION = "notes"
+
+# Lazy-initialised — do NOT import or connect at module load time.
+# google.cloud.firestore takes ~3 s to import (gRPC libs) which would push
+# the server past the 5-second MCP list_tools handshake timeout.
+_db = None
+
+
+def _get_db():
+    global _db
+    if _db is None:
+        from google.cloud import firestore  # deferred heavy import
+        _db = firestore.Client(project=GCP_PROJECT_ID)
+    return _db
+
 
 mcp = FastMCP("notes-manager")
 
@@ -59,7 +72,7 @@ def create_note(
         "created_at": now,
         "updated_at": now,
     }
-    doc_ref = db.collection(NOTES_COLLECTION).add(doc_data)
+    doc_ref = _get_db().collection(NOTES_COLLECTION).add(doc_data)
     doc_id = doc_ref[1].id
     return {"success": True, "note": {"id": doc_id, **doc_data}}
 
@@ -76,7 +89,7 @@ def list_notes(tag: Optional[str] = None, limit: int = 20) -> dict:
     Returns:
         A dict with a 'notes' list.
     """
-    col = db.collection(NOTES_COLLECTION)
+    col = _get_db().collection(NOTES_COLLECTION)
     if tag:
         query = col.where("tags", "array_contains", tag).limit(limit)
     else:
@@ -99,7 +112,7 @@ def search_notes(keyword: str, limit: int = 10) -> dict:
     Returns:
         A dict with a 'notes' list of matching notes.
     """
-    col = db.collection(NOTES_COLLECTION)
+    col = _get_db().collection(NOTES_COLLECTION)
     all_docs = col.order_by("created_at", direction=firestore.Query.DESCENDING).stream()
     keyword_lower = keyword.lower()
     matches = []
@@ -131,7 +144,7 @@ def update_note(
     Returns:
         The updated note as a dict.
     """
-    doc_ref = db.collection(NOTES_COLLECTION).document(note_id)
+    doc_ref = _get_db().collection(NOTES_COLLECTION).document(note_id)
     doc = doc_ref.get()
     if not doc.exists:
         return {"error": f"Note '{note_id}' not found"}
@@ -160,7 +173,7 @@ def delete_note(note_id: str) -> dict:
     Returns:
         A confirmation dict.
     """
-    doc_ref = db.collection(NOTES_COLLECTION).document(note_id)
+    doc_ref = _get_db().collection(NOTES_COLLECTION).document(note_id)
     doc = doc_ref.get()
     if not doc.exists:
         return {"error": f"Note '{note_id}' not found"}

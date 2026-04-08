@@ -12,19 +12,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 _TODAY = date.today().isoformat()
 
 from google.adk.agents import LlmAgent
-from google.adk.tools.mcp_tool import McpToolset
-from google.adk.tools.mcp_tool.mcp_session_manager import StdioConnectionParams
-from mcp import StdioServerParameters
-
-_BASE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-_TASK_SERVER = os.path.join(_BASE, "mcp_servers", "task_server.py")
-_CALENDAR_SERVER = os.path.join(_BASE, "mcp_servers", "calendar_server.py")
-_NOTES_SERVER = os.path.join(_BASE, "mcp_servers", "notes_server.py")
-
-planner_agent = LlmAgent(
-    name="PlannerAgent",
-    model="gemini-2.5-flash",
-    description=(
+from tools.task_tools import create_task, list_tasks, update_task, complete_task, delete_task
+from tools.notes_tools import create_note, list_notes, search_notes, update_note, delete_note
+from tools.calendar_tools import get_todays_schedule, list_events, create_event, update_event, delete_event
         "Specialist for high-level goal decomposition and multi-step planning. Use this agent when the user "
         "provides a broad goal (e.g. 'prepare for product launch', 'plan my week', 'get ready for the demo') "
         "and needs it broken into concrete tasks, calendar blocks, and a saved plan note — all in one workflow."
@@ -55,29 +45,11 @@ Behaviour guidelines:
 - Always report how many tasks were created, how many calendar blocks were added, and the note ID.
 """,
     tools=[
-        McpToolset(
-            connection_params=StdioConnectionParams(
-                server_params=StdioServerParameters(
-                    command=sys.executable,
-                    args=[_TASK_SERVER],
-                )
-            )
-        ),
-        McpToolset(
-            connection_params=StdioConnectionParams(
-                server_params=StdioServerParameters(
-                    command=sys.executable,
-                    args=[_CALENDAR_SERVER],
-                )
-            )
-        ),
-        McpToolset(
-            connection_params=StdioConnectionParams(
-                server_params=StdioServerParameters(
-                    command=sys.executable,
-                    args=[_NOTES_SERVER],
-                )
-            )
-        ),
+        create_task, list_tasks, update_task, complete_task, delete_task,
+        create_note, list_notes, search_notes, update_note, delete_note,
+        get_todays_schedule, list_events, create_event, update_event, delete_event,
     ],
 )
+create_task, list_tasks, update_task, complete_task, delete_task,
+        create_note, list_notes, search_notes, update_note, delete_note,
+        get_todays_schedule, list_events, create_event, update_event, delete_event

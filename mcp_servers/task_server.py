@@ -5,6 +5,10 @@ Runs as a stdio MCP server consumed by TaskAgent and PlannerAgent.
 
 import os
 import sys
+import logging
+
+# Redirect ALL output to stderr — stdout is reserved for the MCP stdio protocol.
+logging.basicConfig(stream=sys.stderr, level=logging.WARNING)
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -13,17 +17,29 @@ from typing import Optional
 
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
-from database.models import Base, Task
 
 load_dotenv()
 
 DB_PATH = os.getenv("DB_PATH", "productivity.db")
-engine = create_engine(f"sqlite:///{DB_PATH}")
-Base.metadata.create_all(engine)  # ensure tables exist
-SessionLocal = sessionmaker(bind=engine)
+
+# Lazy-initialised — SQLAlchemy takes ~2.4 s to import on this machine.
+# Deferring until first tool call keeps server startup fast enough for the
+# 5-second MCP list_tools handshake.
+_db_resources = None
+
+
+def _get_db_resources():
+    """Lazily import SQLAlchemy + models and return (SessionLocal, Task)."""
+    global _db_resources
+    if _db_resources is None:
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+        from database.models import Base, Task
+        engine = create_engine(f"sqlite:///{DB_PATH}")
+        Base.metadata.create_all(engine)
+        _db_resources = (sessionmaker(bind=engine), Task)
+    return _db_resources
+
 
 mcp = FastMCP("task-manager")
 
@@ -50,6 +66,7 @@ def create_task(
     if priority not in ("low", "medium", "high"):
         return {"error": "priority must be 'low', 'medium', or 'high'"}
 
+    SessionLocal, Task = _get_db_resources()
     with SessionLocal() as session:
         task = Task(
             title=title,
@@ -79,6 +96,7 @@ def list_tasks(
     Returns:
         A dict with a 'tasks' list.
     """
+    SessionLocal, Task = _get_db_resources()
     with SessionLocal() as session:
         query = session.query(Task)
         if status:
@@ -112,6 +130,7 @@ def update_task(
     Returns:
         The updated task as a dict.
     """
+    SessionLocal, Task = _get_db_resources()
     with SessionLocal() as session:
         task = session.get(Task, task_id)
         if not task:
@@ -149,6 +168,7 @@ def complete_task(task_id: int) -> dict:
     Returns:
         The updated task as a dict.
     """
+    SessionLocal, Task = _get_db_resources()
     with SessionLocal() as session:
         task = session.get(Task, task_id)
         if not task:
@@ -171,6 +191,7 @@ def delete_task(task_id: int) -> dict:
     Returns:
         A confirmation dict.
     """
+    SessionLocal, Task = _get_db_resources()
     with SessionLocal() as session:
         task = session.get(Task, task_id)
         if not task:
